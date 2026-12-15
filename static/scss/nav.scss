@@ -68,6 +68,16 @@ $lfkgold: #B6A265;
         }
     }
 
+    // Photo hero on the homepage (promotion, winter): see-through with white menu lines
+    // until the page is scrolled or the menu is opened
+    &.over-hero:not(.sticky):not(.menu){
+        background: transparent;
+        border-bottom-color: transparent;
+        .hamburger span{
+            background: white;
+        }
+    }
+
   
     .logo{
         transition: .8s;
@@ -222,7 +232,7 @@ $lfkgold: #B6A265;
 
         }
 
-        // Promotion hero on the homepage: see-through until the page is scrolled
+        // Photo hero on the homepage (promotion, winter): see-through until the page is scrolled
         &.over-hero:not(.sticky){
             .content{ background: transparent; }
             .menu .nav-trigger{ color: white; }

@@ -62,6 +62,7 @@
 {% comment %}
   Keep this page true to what the site actually does. When a new outside
   service, cookie or form is added, add it here too and update the date.
+  The Klaviyo parts only show while Klaviyo is switched on (KLAVIYO_COMPANY_ID in settings.py).
 {% endcomment %}
 <section class="cover yellow">
   <div class="image">
@@ -82,7 +83,7 @@
         lillehammerfk.no, hvorfor vi gjør det, og hvilke rettigheter du har.
       </p>
 
-      <p><span class="subheading">Sist oppdatert 7. november 2026</span></p>
+      <p><span class="subheading">Sist oppdatert 11. desember 2026</span></p>
 
       <h2 class="section-title">Behandlingsansvarlig</h2>
       <p>
@@ -95,15 +96,17 @@
       <h2 class="section-title">Informasjonskapsler</h2>
       <p>
         Informasjonskapsler (cookies) er små tekstfiler som lagres i nettleseren din. Vi bruker noen få som er
-        nødvendige for at nettsiden skal fungere. Klaviyo bruker vi bare hvis du velger «Godta alle» i banneret
-        som vises første gang du besøker siden.
+        nødvendige for at nettsiden skal fungere.{% if klaviyo_company_id %} Klaviyo bruker vi bare hvis du velger «Godta alle» i banneret
+        som vises første gang du besøker siden.{% endif %}
       </p>
 
       <ul class="honor-list">
+        {% if klaviyo_company_id %}
         <li>
           <strong>lfk_cookie_consent</strong> – husker hva du valgte i banneret, så du ikke blir spurt på hver side.
           Lagres i ett år. Nødvendig.
         </li>
+        {% endif %}
         <li>
           <strong>csrftoken</strong> – beskytter innloggingsskjemaet mot misbruk. Lagres i ett år. Nødvendig.
         </li>
@@ -111,13 +114,16 @@
           <strong>sessionid</strong> – holder klubbens administratorer innlogget. Settes bare når noen logger inn,
           og lagres i ett døgn. Nødvendig.
         </li>
+        {% if klaviyo_company_id %}
         <li>
           <strong>__kla_id</strong> – fra Klaviyo, kjenner igjen nettleseren din mellom besøk. Lagres i inntil to år.
           Brukes bare med ditt samtykke.
         </li>
+        {% endif %}
       </ul>
       <br>
 
+      {% if klaviyo_company_id %}
       <p>
         Du kan når som helst
         <button type="button" class="cookie-settings-link" data-cookie-settings aria-controls="cookieBanner">endre valget ditt</button>,
@@ -139,6 +145,7 @@
         Opplysningene lagres til du trekker samtykket eller melder deg av nyhetsbrevet. Alle nyhetsbrev har en
         lenke for å melde seg av.
       </p>
+      {% endif %}
 
       <h2 class="section-title">Tjenester nettsiden henter innhold fra</h2>
       <p>

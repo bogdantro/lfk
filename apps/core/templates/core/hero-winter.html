@@ -1,0 +1,59 @@
+{% load static %}
+{% comment %}
+Winter homepage hero: «God jul» in December, «Godt nytt fotballår» in January (chosen in the home view,
+see HOMEPAGE_HERO and WINTER_GREETING_BY_MONTH in apps/core/views.py).
+
+One promotion photo, picked at random on each visit, turned into a winter night by CSS.
+js/winter-hero.js draws on three canvases: .wh-sky behind the text (warm lights, far snow),
+.wh-fireworks also behind it (fireworks with fading trails, and the new year written in sparks)
+and .wh-snow in front of it (near snow, the snow that settles on the letters, the pointer's
+sparkler trail and gold confetti). A click on the greeting makes its letters hop one after another and throw their snow
+off; in January a click anywhere sends up a firework. On New Year's Eve (data-new-year-at) a page left open counts down the last ten seconds
+and switches to «Godt nytt fotballår» at Norwegian midnight; the test page uses data-new-year-in
+(milliseconds from opening) to play the same thing.
+
+Without JS, or with reduced motion, the photo and greeting are still there and nothing moves.
+{% endcomment %}
+<link rel="stylesheet" href="{% static 'scss/pages/winter-hero.css' %}" type="text/css">
+
+<section class="winter-hero" id="winterHero" data-greeting="{{ greeting }}"{% if new_year_at %} data-new-year-at="{{ new_year_at }}"{% endif %}{% if new_year_in %} data-new-year-in="{{ new_year_in }}"{% endif %} aria-labelledby="winterHeroTitle">
+  <picture class="wh-photo" style="--pos: {{ winter_photo.position }}; --pos-mobile: {{ winter_photo.position_mobile }}">
+    <source srcset="{% static 'images/covers/'|add:winter_photo.file|add:'.webp' %}" type="image/webp">
+    <img src="{% static 'images/covers/'|add:winter_photo.file|add:'.jpg' %}" alt="{{ winter_photo.alt }}" decoding="async" fetchpriority="high">
+  </picture>
+  <div class="wh-tint" aria-hidden="true"></div>
+  <div class="wh-shade" aria-hidden="true"></div>
+  <div class="wh-glow" aria-hidden="true"></div>
+  <canvas class="wh-sky" aria-hidden="true"></canvas>
+  <canvas class="wh-fireworks" aria-hidden="true"></canvas>
+
+  <div class="content">
+    <h2 class="wh-title wh-reveal" style="--i:1" id="winterHeroTitle">{% for line in winter_title %}<span class="wh-line">{{ line }}</span>{% if not forloop.last %} {% endif %}{% endfor %}</h2>
+
+    {# Star (Christmas) and year (New Year): both are here so midnight only changes data-greeting #}
+    <div class="wh-ornament" aria-hidden="true">
+      <span></span><i class="wh-star fa-solid fa-star"></i><strong class="wh-year">{{ new_year }}</strong><span></span>
+    </div>
+  </div>
+
+  <canvas class="wh-snow" aria-hidden="true"></canvas>
+
+  <div class="wh-bottom wh-reveal" style="--i:3">
+    <div class="wh-partners">
+      <img src="{% static 'images/other/cover-sponsor1_gold.png' %}" alt="SpareBank 1 Gudbrandsdal" width="2048" height="587">
+      {# A taller logo, so it is set narrower to look the same size as SpareBank 1 #}
+      <img class="is-narrow" src="{% static 'images/other/cover-sponsor2_gold.png' %}" alt="Anlegg Øst Entreprenør" width="2048" height="932">
+      <img class="wh-signature" src="{% static 'images/logo/ProudToBeLily.svg' %}" alt="Proud to be Lily" width="1080" height="648">
+    </div>
+    <p class="wh-credit">Foto: Niklas Lyngfoss</p>
+  </div>
+
+  <div class="wh-countdown" id="whCountdown" aria-hidden="true" hidden></div>
+
+  {% if new_year_at or new_year_in %}
+  {# The greeting the title switches to at midnight on New Year's Eve #}
+  <template id="whNewYearTitle">{% for line in new_year_title %}<span class="wh-line">{{ line }}</span>{% if not forloop.last %} {% endif %}{% endfor %}</template>
+  {% endif %}
+</section>
+
+<script src="{% static 'js/winter-hero.js' %}" defer></script>

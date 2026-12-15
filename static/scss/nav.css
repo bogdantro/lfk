@@ -657,7 +657,9 @@ body.mm-locked {
 }
 #mobileNavTop a {
   margin: 0;
+  height: -moz-max-content;
   height: max-content;
+  max-height: -moz-max-content;
   max-height: max-content;
   padding: 0;
   color: white;
@@ -691,6 +693,13 @@ body.mm-locked {
 }
 #mobileNav.menu .hamburger span {
   background: #141a3a !important;
+}
+#mobileNav.over-hero:not(.sticky):not(.menu) {
+  background: transparent;
+  border-bottom-color: transparent;
+}
+#mobileNav.over-hero:not(.sticky):not(.menu) .hamburger span {
+  background: white;
 }
 #mobileNav .logo {
   transition: 0.8s;
@@ -832,6 +841,4 @@ body.mm-locked {
   #desNav .logo img:hover {
     transform: scale(0.95) translateX(-10px);
   }
-}
-
-/*# sourceMappingURL=nav.css.map */
+}/*# sourceMappingURL=nav.css.map */

@@ -24,16 +24,24 @@ document.addEventListener("DOMContentLoaded", function () {
 
 });
 
-// Over the promotion hero the desktop nav is see-through with white links;
-// the existing "sticky" class brings the white background back on scroll
+// Over the photo heroes (promotion, winter) the nav is see-through with white links and
+// menu lines; the existing "sticky" class brings the white background back on scroll
 document.addEventListener("DOMContentLoaded", function () {
 
+  if (!document.querySelector("#promoHero, #winterHero")) return;
   const desktopNav = document.getElementById("desNav");
-  if (!desktopNav || !document.getElementById("promoHero")) return;
+  const mobileNav = document.getElementById("mobileNav");
 
-  desktopNav.classList.add("over-hero");
-  // A reload halfway down the page keeps its scroll position, so set it now too
-  desktopNav.classList.toggle("sticky", window.scrollY > 1);
+  // A reload halfway down the page keeps its scroll position, so set "sticky" now too
+  // (same thresholds as the scroll listeners at the top of this file)
+  if (desktopNav) {
+    desktopNav.classList.add("over-hero");
+    desktopNav.classList.toggle("sticky", window.scrollY > 1);
+  }
+  if (mobileNav) {
+    mobileNav.classList.add("over-hero");
+    mobileNav.classList.toggle("sticky", window.scrollY > 40);
+  }
 
 });
 

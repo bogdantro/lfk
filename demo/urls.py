@@ -26,6 +26,8 @@ sitemaps = {
 urlpatterns = [
     path('lfk/admin/login/', admin.site.urls),
     path('', home, name='home'),
+    # Test page for the New Year hero – not in the sitemap, and marked noindex
+    path('forhandsvisning/godt-nytt-ar/', forhandsvisning_nyttar, name='forhandsvisning_nyttar'),
     path("", include("apps.userprofile.urls")),
     path('', include('apps.blog.urls')),
 

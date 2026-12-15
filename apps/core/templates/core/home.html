@@ -8,7 +8,8 @@
 
 <meta name="description" content="Lillehammer FK 1911 – Offisiell nettside for Lillehammer Fotballklubb. Les siste nyheter, bli medlem, utforsk lagene og kjøp supporterutstyr.">
 
-<meta name="robots" content="index, follow">
+{# The test page (forhandsvisning_nyttar) must never show up in Google #}
+<meta name="robots" content="{% if preview %}noindex, nofollow{% else %}index, follow{% endif %}">
 <meta name="author" content="Lillehammer Fotballklubb">
 <meta name="keywords" content="Lillehammer FK, Lillehammer fotball, fotballklubb Lillehammer, norsk fotball, LFK, medlemskap fotball, supporterutstyr Lillehammer">
 
@@ -36,7 +37,9 @@
 
 <!-- Preload important assets -->
 {# `hero` is set by HOMEPAGE_HERO in apps/core/views.py #}
-{% if hero == 'promotion' %}
+{% if hero == 'winter' %}
+<link rel="preload" as="image" type="image/webp" href="{% static 'images/covers/'|add:winter_photo.file|add:'.webp' %}">
+{% elif hero == 'promotion' %}
 <link rel="preload" as="image" type="image/webp" href="{% static 'images/covers/opprykk-herrer-1.webp' %}">
 {% else %}
 <link rel="preload" as="image" href="{% static 'images/covers/newHeroMobile.jpeg' %}" media="(max-device-width: 1139px)">
@@ -79,7 +82,9 @@
 
 
 {# Switch between the heroes with HOMEPAGE_HERO in apps/core/views.py #}
-{% if hero == 'promotion' %}
+{% if hero == 'winter' %}
+  {% include "core/hero-winter.html" %}
+{% elif hero == 'promotion' %}
   {% include "core/hero-promotion.html" %}
 {% else %}
   {% include "core/hero-default.html" %}

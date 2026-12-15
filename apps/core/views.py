@@ -1,4 +1,7 @@
+import random
 import warnings
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from urllib import *
 from django.shortcuts import *
 
@@ -13,17 +16,33 @@ from django.db.models import *
 from django.contrib.auth.decorators import *
 from django.contrib.auth.decorators import login_required
 from django.conf import settings
+from django.utils import timezone
+from django.views.decorators.cache import never_cache
 from apps.blog.models import *
 from .models import *
 
 
 # Home
-# Which hero the homepage shows – the one line to change to switch back:
+# Which hero the homepage shows – the one line to change to switch:
+#   'winter'    = «God jul» in December, «Godt nytt fotballår» in January (core/hero-winter.html),
+#                 and the everyday hero by itself from February
 #   'promotion' = the 2026 promotion celebration (core/hero-promotion.html)
 #   'default'   = the everyday hero with the video (core/hero-default.html)
-HOMEPAGE_HERO = 'promotion'
+HOMEPAGE_HERO = 'winter'
+
+# The server runs on UTC (TIME_ZONE in settings), so the winter greeting reads the date in
+# Norway itself – otherwise «Godt nytt fotballår» would arrive an hour after Norwegian midnight.
+CLUB_TIMEZONE = ZoneInfo('Europe/Oslo')
+
+# Month -> greeting in the winter hero, and the greeting's lines (one per row on phones).
+WINTER_GREETING_BY_MONTH = {12: 'jul', 1: 'nyttar'}
+WINTER_TITLES = {
+    'jul': ['God', 'jul'],
+    'nyttar': ['Godt nytt', 'fotballår'],  # one entry per row
+}
 
 # Photos in the promotion hero (static/images/covers/<file>.webp + .jpg), all by Niklas Lyngfoss.
+# The winter hero shows one of them at random, a new one on each visit.
 # The carousel alternates Herrer and Kvinner and shows the team's next photo each time.
 # position = which part of the photo stays in view (CSS object-position): desktop, then mobile.
 PROMOTION_PHOTOS = [
@@ -40,15 +59,71 @@ PROMOTION_PHOTOS = [
 ]
 
 
-def home(request):
-    posts = Blog.objects.public().newest_first()
+def new_year_at(now):
+    """On New Year's Eve: the coming Norwegian midnight as Unix milliseconds, so a page left
+    open switches to «Godt nytt fotballår» on the stroke of twelve. None on every other day."""
+    if now.month != 12 or now.day != 31:
+        return None
+    midnight = datetime(now.year + 1, 1, 1, tzinfo=CLUB_TIMEZONE)
+    return int(midnight.timestamp() * 1000)
 
-    return render(request, 'core/home.html', {
+
+def home_context(request, greeting=None):
+    """Everything the homepage template needs. greeting forces the winter hero's greeting
+    ('jul' or 'nyttar'), for the test page."""
+    posts = Blog.objects.public().newest_first()
+    now = timezone.now().astimezone(CLUB_TIMEZONE)
+
+    hero = 'winter' if greeting else HOMEPAGE_HERO
+    if hero == 'winter' and not greeting:
+        greeting = WINTER_GREETING_BY_MONTH.get(now.month)
+        # Staff can see the other greeting before its date: /?hilsen=nyttar or /?hilsen=jul
+        preview = request.GET.get('hilsen')
+        if preview in WINTER_TITLES and (request.user.is_staff or settings.DEBUG):
+            greeting = preview
+        if greeting is None:  # outside December and January the everyday hero comes back by itself
+            hero = 'default'
+
+    return {
         'latest_blog': posts[0] if len(posts) > 0 else None,
         'second_latest_blog': posts[1] if len(posts) > 1 else None,
-        'hero': HOMEPAGE_HERO,
+        'hero': hero,
         'promotion_photos': PROMOTION_PHOTOS,
-    })
+        'greeting': greeting,
+        'winter_title': WINTER_TITLES.get(greeting, []),
+        'new_year_title': WINTER_TITLES['nyttar'],
+        'new_year_at': new_year_at(now) if greeting == 'jul' else None,
+        # The year being welcomed: next year while it is still December (test page, New Year's Eve)
+        'new_year': now.year + 1 if now.month == 12 else now.year,
+        'winter_photo': random.choice(PROMOTION_PHOTOS),
+    }
+
+
+def home(request):
+    return render(request, 'core/home.html', home_context(request))
+
+
+# How long the test page's pretend New Year's Eve lasts before midnight, in seconds:
+# just long enough to see «God jul» before the ten-second countdown starts
+PREVIEW_COUNTDOWN_SECONDS = 15
+
+
+@never_cache
+def forhandsvisning_nyttar(request):
+    """Test page for the New Year hero, open to anyone with the link but hidden from Google.
+
+        /forhandsvisning/godt-nytt-ar/               «Godt nytt fotballår» as it looks in January
+        /forhandsvisning/godt-nytt-ar/?nedtelling=1  New Year's Eve: «God jul», the countdown, then midnight
+    """
+    countdown = request.GET.get('nedtelling') == '1'
+    context = home_context(request, greeting='jul' if countdown else 'nyttar')
+    # Counted from when the page opens in the visitor's browser, so a clock that is off doesn't matter
+    context['new_year_at'] = None
+    context['new_year_in'] = PREVIEW_COUNTDOWN_SECONDS * 1000 if countdown else None
+    context['preview'] = True
+    response = render(request, 'core/home.html', context)
+    response['X-Robots-Tag'] = 'noindex, nofollow'
+    return response
 
 def xtravgs(request):
     return render(request, 'pages/xtravgs.html')
