@@ -19,13 +19,22 @@ document.addEventListener('DOMContentLoaded', function () {
     // ------------------------------------------------------------
     // Settings
     // ------------------------------------------------------------
-    const FLAKES_PER_PIXEL = 1 / 4000;  // about 320 flakes on a 1440x900 screen
-    const MIN_FLAKES = 110;
-    const MAX_FLAKES = 420;
+    const FLAKES_PER_PIXEL = 1.2 / 4000;  // about 390 flakes on a 1440x900 screen
+    const MIN_FLAKES = 132;
+    const MAX_FLAKES = 504;
     const NEW_YEAR_SNOW = 0.45;         // share of the snow left in January, so the fireworks stand out
     const LIGHTS = 16;                  // warm out-of-focus lights in the background
     const MAX_PIXEL_RATIO = 2;          // sharper than that costs battery without looking better
     const MAX_FRAME_GAP = 50;           // ms; after a pause, everything continues instead of jumping
+
+    const SANTA_FIRST = 4000;           // ms after the page opens that Santa first flies past (December)
+    const SANTA_EVERY_MIN = 24000;      // ms between his flights
+    const SANTA_EVERY_MAX = 34000;
+    const SANTA_CROSSING = 11000;       // ms to cross the screen
+    const SANTA_WIDTH = 270;            // px; size of the drawing at full size (desktop)
+    const SANTA_HEIGHT = 80;
+    const MAX_DUST = 140;               // gold dust behind the sleigh
+    const MAX_PRESENTS = 12;            // presents falling at once
 
     const POINTER_RADIUS = 130;         // px; flakes this close to the pointer swirl away from it
     const SWEEP_RADIUS = 26;            // px; moving the pointer through settled snow knocks it off
@@ -91,6 +100,11 @@ document.addEventListener('DOMContentLoaded', function () {
     let confetti = [];
     let agenda = [];        // things to happen later, on the animation's own clock (so they wait while it is paused)
     let nextBarrage = 0;
+    let santa = null;           // the sleigh while it crosses the sky: { x, y, baseY, scale, speed }
+    let santaFrames = null;     // the drawing, legs stretched and tucked; made on his first flight
+    let nextSanta = SANTA_FIRST;
+    let dust = [];
+    let presents = [];
     let litTimer = null;
     let runs = [];          // settled snow: lists of ledges that join up into one snow line
     let columns = [];       // per column: the ledges in it, for quick landing checks
@@ -204,6 +218,269 @@ document.addEventListener('DOMContentLoaded', function () {
         c.fillStyle = g;
         c.fillRect(0, 0, s, s);
     });
+
+    // A present for Santa to drop: gold box, red ribbon and bow
+    const presentSprite = makeSprite(32, function (c) {
+        c.fillStyle = '#c9a74e';
+        c.fillRect(5, 12, 22, 17);
+        c.fillStyle = '#e8cc85';
+        c.fillRect(3, 8, 26, 6);
+        c.fillStyle = '#d0213a';
+        c.fillRect(14, 8, 4, 21);
+        [[11, -0.5], [21, 0.5]].forEach(function (bow) {
+            c.beginPath();
+            c.ellipse(bow[0], 5.5, 4.6, 2.7, bow[1], 0, Math.PI * 2);
+            c.fill();
+        });
+    });
+
+    // ------------------------------------------------------------
+    // Santa – in December a sleigh with four reindeer flies across the
+    // sky now and then, behind the greeting, leaving gold dust; a click
+    // or tap on him drops a present. Drawn once into two images (legs
+    // stretched and tucked) and stamped, so he costs about as much as
+    // a few snowflakes. Pale gold with a soft glow, so he shows up
+    // against the dark sky.
+    // ------------------------------------------------------------
+    function drawReindeer(c, x, y, tucked) {
+        c.beginPath();
+        c.ellipse(x, y, 15, 6.5, -0.08, 0, Math.PI * 2);
+        c.fill();
+        // Neck, head and snout
+        c.beginPath();
+        c.moveTo(x + 9, y - 4);
+        c.lineTo(x + 18, y - 14);
+        c.lineTo(x + 23, y - 11);
+        c.lineTo(x + 14, y + 1);
+        c.closePath();
+        c.fill();
+        c.beginPath();
+        c.ellipse(x + 22, y - 14, 5.5, 3.6, 0.15, 0, Math.PI * 2);
+        c.fill();
+        c.beginPath();
+        c.ellipse(x + 27, y - 12.5, 3.6, 2.5, 0.2, 0, Math.PI * 2);
+        c.fill();
+        // Ear and tail
+        c.beginPath();
+        c.moveTo(x + 18, y - 16);
+        c.lineTo(x + 14, y - 19);
+        c.lineTo(x + 19, y - 18.5);
+        c.closePath();
+        c.moveTo(x - 14, y - 3);
+        c.lineTo(x - 20, y - 6);
+        c.lineTo(x - 15, y + 1);
+        c.closePath();
+        c.fill();
+        // Antlers, two branches each
+        c.lineWidth = 1.5;
+        c.beginPath();
+        [[19.5, 0], [22.5, 2.5]].forEach(function (antler) {
+            const ax = x + antler[0];
+            const ay = y - 17;
+            const lean = antler[1];
+            c.moveTo(ax, ay);
+            c.lineTo(ax - 3 + lean, ay - 10);
+            c.moveTo(ax - 1 + lean * 0.4, ay - 4.5);
+            c.lineTo(ax + 3 + lean, ay - 8);
+            c.moveTo(ax - 2 + lean * 0.7, ay - 7.5);
+            c.lineTo(ax - 6 + lean, ay - 11);
+        });
+        c.stroke();
+        // Legs: stretched out in a leap, or tucked under (front pair, then back pair)
+        const legs = tucked
+            ? [[9, 3, 13, 9, 9, 14], [6, 4, 10, 10, 6, 15], [-10, 3, -15, 9, -11, 14], [-7, 4, -12, 10, -8, 15]]
+            : [[9, 3, 15, 7, 21, 9], [6, 4, 13, 9, 19, 12], [-10, 3, -16, 6, -23, 7], [-7, 4, -14, 8, -21, 10]];
+        c.lineWidth = 2.4;
+        c.beginPath();
+        legs.forEach(function (leg) {
+            c.moveTo(x + leg[0], y + leg[1]);
+            c.lineTo(x + leg[2], y + leg[3]);
+            c.lineTo(x + leg[4], y + leg[5]);
+        });
+        c.stroke();
+    }
+
+    function drawSleigh(c, x, y) {
+        // The sack of presents behind Santa
+        c.beginPath();
+        c.arc(x - 25, y - 15, 8.5, 0, Math.PI * 2);
+        c.fill();
+        c.beginPath();
+        c.moveTo(x - 27, y - 23);
+        c.lineTo(x - 31, y - 29);
+        c.lineTo(x - 22, y - 27);
+        c.closePath();
+        c.fill();
+        // Santa: body, head, hat with its bobble, and the arm holding the reins
+        c.beginPath();
+        c.arc(x - 11, y - 12, 9.5, 0, Math.PI * 2);
+        c.fill();
+        c.beginPath();
+        c.arc(x - 8, y - 24, 5.2, 0, Math.PI * 2);
+        c.fill();
+        c.beginPath();
+        c.moveTo(x - 13.5, y - 26.5);
+        c.lineTo(x - 2.5, y - 27.5);
+        c.quadraticCurveTo(x - 6, y - 36, x - 15, y - 35);
+        c.closePath();
+        c.fill();
+        c.beginPath();
+        c.arc(x - 16, y - 34.5, 2.2, 0, Math.PI * 2);
+        c.fill();
+        c.lineWidth = 3.4;
+        c.beginPath();
+        c.moveTo(x - 5, y - 15);
+        c.lineTo(x + 7, y - 17);
+        c.stroke();
+        // The sleigh with its curled front, and the runner underneath
+        c.beginPath();
+        c.moveTo(x - 36, y - 20);
+        c.lineTo(x - 29, y - 21);
+        c.lineTo(x - 25, y - 6);
+        c.lineTo(x + 12, y - 6);
+        c.quadraticCurveTo(x + 19, y - 6, x + 20, y - 13);
+        c.quadraticCurveTo(x + 22, y - 19, x + 27, y - 14);
+        c.quadraticCurveTo(x + 28, y + 3, x + 10, y + 4);
+        c.lineTo(x - 27, y + 4);
+        c.quadraticCurveTo(x - 36, y + 4, x - 36, y - 6);
+        c.closePath();
+        c.fill();
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(x - 38, y + 12);
+        c.lineTo(x + 14, y + 12);
+        c.quadraticCurveTo(x + 27, y + 12, x + 30, y + 3);
+        c.moveTo(x - 24, y + 4);
+        c.lineTo(x - 24, y + 12);
+        c.moveTo(x + 4, y + 4);
+        c.lineTo(x + 4, y + 12);
+        c.stroke();
+    }
+
+    function makeSanta(tucked) {
+        const scale = 2;  // drawn at twice the size, so he stays sharp on retina screens
+        const canvas = document.createElement('canvas');
+        canvas.width = SANTA_WIDTH * scale;
+        canvas.height = SANTA_HEIGHT * scale;
+        const c = canvas.getContext('2d');
+        c.scale(scale, scale);
+        c.fillStyle = '#f6ecd2';
+        c.strokeStyle = '#f6ecd2';
+        c.lineCap = 'round';
+        c.lineJoin = 'round';
+        c.shadowColor = 'rgba(255,214,140,.75)';
+        c.shadowBlur = 6;
+        const y = 50;
+        // The reins, from Santa's hand along the team to the lead reindeer
+        c.lineWidth = 0.8;
+        c.beginPath();
+        c.moveTo(51, y - 17);
+        c.quadraticCurveTo(140, y - 4, 237, y - 16);
+        c.stroke();
+        for (let i = 0; i < 4; i++) {
+            // Every other reindeer is on the other step, so they don't move in lockstep
+            drawReindeer(c, 105 + i * 40, y - 4 - i * 3, (i % 2 === 0) === tucked);
+        }
+        drawSleigh(c, 44, y);
+        // And the lead reindeer's red nose
+        c.fillStyle = '#ff4d4d';
+        c.shadowColor = 'rgba(255,60,60,.9)';
+        c.shadowBlur = 8;
+        c.beginPath();
+        c.arc(255, y - 25.5, 2.3, 0, Math.PI * 2);
+        c.fill();
+        return canvas;
+    }
+
+    function launchSanta() {
+        santaFrames = santaFrames || [makeSanta(false), makeSanta(true)];
+        const scale = Math.min(1.1, Math.max(0.62, width / 1300));  // not too small to see on a phone
+        santa = {
+            scale: scale,
+            x: -SANTA_WIDTH * scale,
+            y: 0,
+            baseY: height * random(0.13, 0.2),
+            speed: (width + SANTA_WIDTH * scale * 2) / SANTA_CROSSING  // px per ms
+        };
+        nextSanta = clock + random(SANTA_EVERY_MIN, SANTA_EVERY_MAX);
+    }
+
+    function drawSanta(speed, moving) {
+        if (santa) {
+            const w = SANTA_WIDTH * santa.scale;
+            const h = SANTA_HEIGHT * santa.scale;
+            if (moving) santa.x += santa.speed * speed * 16.7;
+            // A gentle swoop, climbing a little on the way across
+            santa.y = santa.baseY + Math.sin(santa.x * 0.006) * 14 * santa.scale - (santa.x / width) * height * 0.04;
+            skyCtx.globalAlpha = 0.92;
+            skyCtx.drawImage(santaFrames[Math.floor(clock / 160) % 2], santa.x, santa.y, w, h);
+            if (moving && dust.length < MAX_DUST && Math.random() < 0.8 * speed) {
+                dust.push({
+                    x: santa.x + 8 * santa.scale,
+                    y: santa.y + 60 * santa.scale,
+                    vx: random(-0.4, 0.1),
+                    vy: random(0.1, 0.5),
+                    size: random(3, 7) * santa.scale + 2,
+                    life: 1
+                });
+            }
+            if (santa.x > width + 10) santa = null;
+        }
+        dust = dust.filter(function (d) {
+            if (moving) {
+                d.x += d.vx * speed;
+                d.y += d.vy * speed;
+                d.life -= 0.012 * speed;
+            }
+            skyCtx.globalAlpha = Math.max(0, d.life) * random(0.5, 0.9);  // twinkles as it fades
+            skyCtx.drawImage(goldSpark, d.x - d.size / 2, d.y - d.size / 2, d.size, d.size);
+            return d.life > 0;
+        });
+    }
+
+    function santaAt(point) {
+        if (!santa) return false;
+        const pad = 12;  // a little extra, so he is easy to hit with a finger
+        return point.x >= santa.x - pad && point.x <= santa.x + SANTA_WIDTH * santa.scale + pad &&
+            point.y >= santa.y - pad && point.y <= santa.y + SANTA_HEIGHT * santa.scale + pad;
+    }
+
+    function dropPresent() {
+        if (presents.length >= MAX_PRESENTS) return;
+        const x = santa.x + 20 * santa.scale;
+        const y = santa.y + 40 * santa.scale;
+        presents.push({
+            x: x,
+            y: y,
+            vx: santa.speed * 16.7 * 0.6,  // thrown forward with the sleigh
+            vy: -1,
+            size: random(18, 24) * Math.max(0.7, santa.scale),
+            angle: random(-0.3, 0.3),
+            spin: random(-0.04, 0.04)
+        });
+        for (let i = 0; i < 14; i++) {
+            dust.push({ x: x, y: y, vx: random(-1.5, 1.5), vy: random(-1.5, 1), size: random(4, 8), life: 1 });
+        }
+    }
+
+    function drawPresents(speed, moving) {
+        presents = presents.filter(function (p) {
+            if (moving) {
+                p.vx *= Math.pow(0.985, speed);
+                p.vy = Math.min(p.vy + 0.12 * speed, 4.5);
+                p.x += p.vx * speed;
+                p.y += p.vy * speed;
+                p.angle += p.spin * speed;
+            }
+            frontCtx.save();
+            frontCtx.translate(p.x, p.y);
+            frontCtx.rotate(p.angle);
+            frontCtx.globalAlpha = 1;
+            frontCtx.drawImage(presentSprite, -p.size / 2, -p.size / 2, p.size, p.size);
+            frontCtx.restore();
+            return p.y < height + p.size;
+        });
+    }
 
     // ------------------------------------------------------------
     // Falling snow – depth decides size, speed, blur and which canvas:
@@ -948,7 +1225,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function yearShape() {
         if (yearPoints) return yearPoints;
         const text = String(comingYear());
-        const size = Math.round(Math.min(width * (width < 700 ? 0.66 : 0.27) / 2.4, 170));
+        const size = Math.round(Math.min(width * (width < 700 ? 0.42 : 0.27) / 2.4, 170));
         const shape = document.createElement('canvas');
         const sctx = shape.getContext('2d', { willReadFrequently: true });
         const font = '400 ' + size + 'px ' + getComputedStyle(title).fontFamily;
@@ -1311,6 +1588,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (moving) stepFlake(f, speed, gust);
             drawFlake(skyCtx, f);
         });
+        drawSanta(speed, moving);
         skyCtx.globalAlpha = 1;
         if (moving) drawFireworks(speed);  // left as it is while still
 
@@ -1328,6 +1606,7 @@ document.addEventListener('DOMContentLoaded', function () {
             frontCtx.globalAlpha = p.alpha;
             frontCtx.drawImage(softDot, p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
         });
+        drawPresents(speed, moving);
         drawSparkler(speed, moving);
         drawConfetti(speed, moving);
         frontCtx.globalAlpha = 1;
@@ -1349,6 +1628,8 @@ document.addEventListener('DOMContentLoaded', function () {
         if (greeting() === 'nyttar') {
             if (clock > nextFirework) autoLaunch();
             if (clock > nextBarrage) barrage();
+        } else if (clock > nextSanta && !santa) {
+            launchSanta();
         }
 
         draw(speed, true);
@@ -1373,7 +1654,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // ------------------------------------------------------------
     // Pointer: snow swirls round it, settled snow is swept off,
     // a click on the greeting makes the letters hop, a click elsewhere
-    // puffs snow (December) or sends up a firework (January)
+    // puffs snow (December) or sends up a firework (January), and a click on Santa drops a present
     // ------------------------------------------------------------
     function heroPoint(event) {
         const box = hero.getBoundingClientRect();
@@ -1411,6 +1692,10 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         if (still) return;
         const point = heroPoint(event);
+        if (santaAt(point)) {
+            dropPresent();
+            return;
+        }
         if (greeting() === 'nyttar') {
             launch(point.x, point.y);
         } else {
