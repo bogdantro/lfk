@@ -28,7 +28,7 @@ from .models import *
 #                 and the everyday hero by itself from February
 #   'promotion' = the 2026 promotion celebration (core/hero-promotion.html)
 #   'default'   = the everyday hero with the video (core/hero-default.html)
-HOMEPAGE_HERO = 'promotion'
+HOMEPAGE_HERO = 'winter'
 
 # The server runs on UTC (TIME_ZONE in settings), so the winter greeting reads the date in
 # Norway itself – otherwise «Godt nytt fotballår» would arrive an hour after Norwegian midnight.
