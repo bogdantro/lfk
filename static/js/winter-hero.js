@@ -28,8 +28,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const MAX_FRAME_GAP = 50;           // ms; after a pause, everything continues instead of jumping
 
     const SANTA_FIRST = 4000;           // ms after the page opens that Santa first flies past (December)
-    const SANTA_EVERY_MIN = 24000;      // ms between his flights
-    const SANTA_EVERY_MAX = 34000;
+    const SANTA_EVERY_MIN = 10000;      // ms of empty sky between one flight and the next
+    const SANTA_EVERY_MAX = 20000;
     const SANTA_CROSSING = 11000;       // ms to cross the screen
     const SANTA_WIDTH = 270;            // px; size of the drawing at full size (desktop)
     const SANTA_HEIGHT = 80;
@@ -402,7 +402,6 @@ document.addEventListener('DOMContentLoaded', function () {
             baseY: height * random(0.13, 0.2),
             speed: (width + SANTA_WIDTH * scale * 2) / SANTA_CROSSING  // px per ms
         };
-        nextSanta = clock + random(SANTA_EVERY_MIN, SANTA_EVERY_MAX);
     }
 
     function drawSanta(speed, moving) {
@@ -424,7 +423,11 @@ document.addEventListener('DOMContentLoaded', function () {
                     life: 1
                 });
             }
-            if (santa.x > width + 10) santa = null;
+            if (santa.x > width + 10) {
+                santa = null;
+                // The pause is counted from when he has gone, so the sky is empty for that long
+                nextSanta = clock + random(SANTA_EVERY_MIN, SANTA_EVERY_MAX);
+            }
         }
         dust = dust.filter(function (d) {
             if (moving) {
